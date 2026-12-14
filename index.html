@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบบันทึกติดตามระบบน้ำ เฟส 1 และ 2 | แผนก PEUT</title>
+
+  <!-- Google Fonts: Sarabun & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'Inter', 'sans-serif'],
+            mono: ['Inter', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* เอฟเฟกต์กรอบสีแดงวิ่งรอบตัวเลขเมื่อค่าเกินเกณฑ์ Target */
+    @keyframes spin-red-border {
+      0% { transform: translate(-50%, -50%) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .target-alert-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgba(225, 29, 72, 0.18);
+      box-shadow: 0 0 8px rgba(225, 29, 72, 0.35);
+    }
+    .target-alert-badge::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 140px;
+      height: 140px;
+      background: conic-gradient(
+        transparent 0deg,
+        transparent 180deg,
+        #fda4af 240deg,
+        #f43f5e 300deg,
+        #e11d48 360deg
+      );
+      animation: spin-red-border 1.6s linear infinite;
+    }
+    .target-alert-badge > span {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #fff1f2;
+      color: #be123c;
+      font-family: 'Inter', monospace;
+      font-weight: 700;
+      font-size: 0.75rem;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    /* ตรึงเฉพาะหัวตาราง (Sticky Header) ให้เลื่อนตามข้อมูลทั้งเฟส 1 และเฟส 2 */
+    .sticky-table-wrap {
+      max-height: 70vh;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .sticky-table {
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .sticky-table thead {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 3px 8px -2px rgba(15, 23, 42, 0.16);
+    }
+    .sticky-table th,
+    .sticky-table td {
+      border-right-width: 1px;
+      border-bottom-width: 1px;
+      border-top-width: 0;
+      border-left-width: 0;
+    }
+    .sticky-table thead tr:first-child th {
+      border-top-width: 1px;
+    }
+    .sticky-table thead tr:first-child th:first-child,
+    .sticky-table tbody tr td:first-child {
+      border-left-width: 1px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-sky-200 selection:text-sky-900">
+
+  <!-- ==================== LOGIN SCREEN OVERLAY ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900 bg-cover bg-center"
+       style="background-image: linear-gradient(135deg, rgba(15, 23, 42, 0.78), rgba(2, 132, 199, 0.55)), url('https://i.postimg.cc/76wKggGm/Gemini-Generated-Image-b8ju83b8ju83b8ju.jpg');">
+    <div class="w-full max-w-md bg-white/90 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/50 overflow-hidden">
+      <!-- Top Accent Bar -->
+      <div class="h-2 bg-gradient-to-r from-sky-500 via-blue-600 to-teal-500"></div>
+
+      <div class="p-7 sm:p-8 space-y-6">
+        <!-- Company Logo & Title -->
+        <div class="text-center space-y-3">
+          <div class="mx-auto w-24 h-24 rounded-2xl bg-white shadow-md border border-slate-200 p-2 flex items-center justify-center overflow-hidden">
+            <img src="https://i.postimg.cc/6QYvmRb1/message-Image-1787986866051.jpg"
+                 alt="Company Logo"
+                 onerror="this.src='https://placehold.co/160x160/0284c7/ffffff?text=PEUT'"
+                 class="w-full h-full object-contain rounded-xl" />
+          </div>
+          <div>
+            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-sky-800 tracking-wide mb-1.5">
+              แผนก PE (UT) &bull; WATER UTILITY
+            </span>
+            <h1 class="text-2xl font-bold text-slate-900 leading-tight">
+              ระบบบันทึกติดตามระบบน้ำ
+            </h1>
+            <p class="text-sm text-slate-600 mt-0.5">เฟส 1 และ เฟส 2 &bull; เข้าสู่ระบบเพื่อใช้งาน</p>
+          </div>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+          <div>
+            <label for="login-id" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">รหัสผู้ใช้งาน (ID)</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </span>
+              <input type="text" id="login-id" required autocomplete="username" placeholder="กรอก ID (เช่น PEUT)"
+                class="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-300 bg-white/95 text-slate-900 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition" />
+            </div>
+          </div>
+
+          <div>
+            <label for="login-pass" class="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">รหัสผ่าน (PASSWORD)</label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </span>
+              <input type="password" id="login-pass" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน"
+                class="w-full pl-11 pr-4 py-3 rounded-xl border border-slate-300 bg-white/95 text-slate-900 text-sm font-semibold focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition" />
+            </div>
+          </div>
+
+          <div>
+            <label for="login-recorder" class="block text-xs font-bold text-slate-700 mb-1.5">ชื่อผู้บันทึก (ใช้ตั้งค่าเริ่มต้น - ไม่บังคับ)</label>
+            <input type="text" id="login-recorder" placeholder="เช่น สมชาย / ช่างเอ"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white/95 text-slate-900 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition" />
+          </div>
+
+          <div id="login-error" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold text-center">
+            รหัสผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง
+          </div>
+
+          <button type="submit"
+            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-700 hover:from-sky-700 hover:to-blue-800 text-white font-bold text-sm shadow-lg shadow-sky-600/25 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">
+            <span>เข้าสู่ระบบ</span>
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+              <polyline points="10 17 15 12 10 7"></polyline>
+              <line x1="15" y1="12" x2="3" y2="12"></line>
+            </svg>
+          </button>
+        </form>
+
+        <p class="text-center text-[11px] text-slate-500">
+          รองรับการใช้งานทั้งมือถือและคอมพิวเตอร์ &bull; เชื่อมต่อ Google Sheets แบบเรียลไทม์
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APPLICATION WRAPPER ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+    <!-- ==================== TOP NAVIGATION BAR ==================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between py-2.5 gap-3">
+          <!-- Brand / Company Logo -->
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
+                <img src="https://i.postimg.cc/6QYvmRb1/message-Image-1787986866051.jpg"
+                     alt="Company Logo"
+                     onerror="this.src='https://placehold.co/80x80/0284c7/ffffff?text=PEUT'"
+                     class="w-full h-full object-contain rounded-lg" />
+              </div>
+              <div>
+                <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                  ระบบบันทึกติดตามระบบน้ำ เฟส 1 และ 2
+                </h1>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 font-medium">
+                  <span>แผนก PE (UT)</span>
+                  <span>&bull;</span>
+                  <span id="sync-status-badge" class="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    เชื่อมต่อเรียลไทม์
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mobile Logout Button -->
+            <button onclick="handleLogout()" title="ออกจากระบบ"
+              class="lg:hidden p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 transition cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Navigation Tabs & Actions -->
+          <nav class="flex flex-wrap items-center gap-2" aria-label="เมนูหลัก">
+            <button id="nav-phase1" onclick="switchView('phase1')"
+              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-current"></span>
+              ห้องทำน้ำ เฟส 1
+            </button>
+            <button id="nav-phase2" onclick="switchView('phase2')"
+              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer">
+              <span class="w-2 h-2 rounded-full bg-current"></span>
+              ห้องทำน้ำ เฟส 2
+            </button>
+            <button id="nav-dashboard" onclick="openDashboard()"
+              class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer shadow-xs">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M3 3v18h18"></path>
+                <path d="m19 9-5 5-4-4-3 3"></path>
+              </svg>
+              Dashboard กราฟ
+            </button>
+
+            <button onclick="syncFromGAS(false)" title="ดึงข้อมูลล่าสุดจาก Google Sheets"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer">
+              <svg id="sync-icon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+              <span class="hidden sm:inline">ซิงค์</span>
+            </button>
+
+            <button onclick="handleLogout()" title="ออกจากระบบ"
+              class="hidden lg:flex px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-xs sm:text-sm font-semibold transition items-center gap-1.5 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              ออก
+            </button>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
+
+      <!-- ==================== SECTION A: PHASE LOG TABLE (INLINE POPUP ENTRY) ==================== -->
+      <section id="view-log" class="space-y-5">
+
+        <!-- Phase Header & Main Action Buttons -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div class="flex items-start sm:items-center gap-3.5">
+            <div id="phase-badge-icon" class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xl shrink-0">
+              1
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="phase-title" class="text-xl sm:text-2xl font-bold text-slate-900">ห้องทำน้ำ เฟส 1</h2>
+                <span id="phase-qc-tag" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  QC: Point 14 (PW) &amp; Point 19 (WFI)
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                กดปุ่ม <strong>"+ เพิ่มช่องบันทึกใหม่"</strong> แล้วแตะที่แต่ละช่องในตารางเพื่อกรอกตัวเลขพร้อมหน่วย &bull; คำนวณ Flow น้ำเติม PW อัตโนมัติ
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="addNewRow()"
+              class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              เพิ่มช่องบันทึกใหม่
+            </button>
+
+            <button onclick="exportTableToPDFA4()"
+              class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+              สรุป PDF (A4)
+            </button>
+
+            <button onclick="openDashboard(currentPhase)"
+              class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+              Dashboard
+            </button>
+
+            <button onclick="exportCSV()"
+              class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Log Table Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Table Toolbar: Monthly & Yearly Filter -->
+          <div class="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 flex flex-wrap items-center gap-2">
+                ตารางบันทึกผลการติดตามระบบน้ำ
+                <span id="record-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-100 text-sky-800">0 รายการ</span>
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">
+                แตะที่ช่องตัวเลขเพื่อแก้ไข &bull; <span class="text-rose-600 font-semibold">กรอบสีแดงวิ่ง = เกิน Target</span> &bull; ไอคอนประแจสีแดง = มีหมายเหตุ
+              </p>
+            </div>
+
+            <!-- Yearly & Monthly Filters -->
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5">
+                <label for="filter-year" class="text-xs font-bold text-slate-600">ปี:</label>
+                <select id="filter-year" onchange="renderTable()"
+                  class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none cursor-pointer">
+                  <option value="all">ทุกปี</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <label for="filter-month" class="text-xs font-bold text-slate-600">เดือน:</label>
+                <select id="filter-month" onchange="renderTable()"
+                  class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none cursor-pointer">
+                  <option value="all">ทุกเดือน</option>
+                  <option value="01">มกราคม (01)</option>
+                  <option value="02">กุมภาพันธ์ (02)</option>
+                  <option value="03">มีนาคม (03)</option>
+                  <option value="04">เมษายน (04)</option>
+                  <option value="05">พฤษภาคม (05)</option>
+                  <option value="06">มิถุนายน (06)</option>
+                  <option value="07">กรกฎาคม (07)</option>
+                  <option value="08">สิงหาคม (08)</option>
+                  <option value="09">กันยายน (09)</option>
+                  <option value="10">ตุลาคม (10)</option>
+                  <option value="11">พฤศจิกายน (11)</option>
+                  <option value="12">ธันวาคม (12)</option>
+                </select>
+              </div>
+              <button onclick="resetDateFilters()"
+                class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                แสดงทั้งหมด
+              </button>
+            </div>
+          </div>
+
+          <!-- Responsive Table Container -->
+          <div class="sticky-table-wrap">
+            <table class="sticky-table w-full text-sm min-w-[1240px]">
+              <thead>
+                <tr class="text-center text-xs font-bold tracking-wide">
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2.5 py-3 w-28">
+                    วันที่<br><span class="font-normal text-slate-500">(Date)</span>
+                  </th>
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2.5 py-3 w-24">
+                    เวลาบันทึก<br><span class="font-normal text-slate-500">(Time)</span>
+                  </th>
+                  <th colspan="6" class="bg-sky-700 text-white border border-sky-800 px-3 py-2 text-sm">
+                    PE (ตรวจเช็ค)
+                  </th>
+                  <th colspan="2" class="bg-emerald-700 text-white border border-emerald-800 px-3 py-2 text-sm">
+                    QC (เช็ค)
+                  </th>
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2.5 py-3 w-32">
+                    ผู้บันทึก<br><span class="font-normal text-slate-500">(Recorder)</span>
+                  </th>
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2 py-3 w-20">
+                    หมายเหตุ<br><span class="font-normal text-slate-500">(ประแจ)</span>
+                  </th>
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2 py-3 w-24">
+                    รูปหลักฐาน<br><span class="font-normal text-slate-500">(Photo)</span>
+                  </th>
+                  <th rowspan="2" class="bg-slate-100 text-slate-800 border border-slate-300 px-2 py-3 w-14">
+                    ลบ
+                  </th>
+                </tr>
+                <tr class="text-center text-xs font-semibold">
+                  <th class="bg-sky-50 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Conductivity<br><span class="text-sky-700 font-normal">(µS/cm)</span>
+                  </th>
+                  <th class="bg-sky-50 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Temperature<br><span class="text-sky-700 font-normal">(°C)</span>
+                  </th>
+                  <th class="bg-sky-50 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Flow RO1<br><span class="text-sky-700 font-normal">(m³/hr)</span>
+                  </th>
+                  <th class="bg-sky-50 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Flow RO2<br><span class="text-sky-700 font-normal">(m³/hr)</span>
+                  </th>
+                  <th class="bg-sky-50 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Flow น้ำทิ้ง EDI<br><span class="text-sky-700 font-normal">(m³/hr)</span>
+                  </th>
+                  <th class="bg-sky-100 text-sky-950 border border-slate-300 px-2 py-2.5">
+                    Flow น้ำเติม PW<br><span class="text-sky-700 font-normal">(m³/hr) [RO2-EDI]</span>
+                  </th>
+                  <th id="th-qc-pw" class="bg-emerald-50 text-emerald-950 border border-slate-300 px-2 py-2.5">
+                    Point 14 (PW)<br><span class="text-emerald-700 font-normal">(µS/cm)</span>
+                  </th>
+                  <th id="th-qc-wfi" class="bg-emerald-50 text-emerald-950 border border-slate-300 px-2 py-2.5">
+                    Point 19 (WFI)<br><span class="text-emerald-700 font-normal">(µS/cm)</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody id="table-body" class="divide-y divide-slate-200 bg-white">
+                <!-- Rows injected dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Empty State -->
+          <div id="table-empty" class="hidden py-12 text-center text-slate-500">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 mx-auto text-slate-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="9" y1="21" x2="9" y2="9"></line>
+            </svg>
+            <p class="font-semibold text-slate-700">ยังไม่มีข้อมูลในช่วงเวลาที่เลือก</p>
+            <p class="text-xs mt-1">กดปุ่ม "+ เพิ่มช่องบันทึกใหม่" ด้านบนเพื่อสร้างแถวบันทึกผล</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SECTION B: INTERACTIVE DASHBOARD ==================== -->
+      <section id="view-dashboard" class="hidden space-y-5">
+
+        <!-- Dashboard Header & Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-slate-100 pb-4">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M3 3v18h18"></path>
+                  <path d="m19 9-5 5-4-4-3 3"></path>
+                </svg>
+              </div>
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Dashboard วิเคราะห์และติดตามแนวโน้มระบบน้ำ</h2>
+                <p class="text-xs sm:text-sm text-slate-500">เลือกดูกราฟแยกทีละค่าผ่าน Dropdown พร้อมเส้นปะ Target และส่งออกเป็น PDF A4 ได้</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportDashboardToPDFA4()"
+                class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                สรุปกราฟ PDF (A4)
+              </button>
+              <button onclick="switchView(dashboardPhase)"
+                class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition flex items-center gap-2 cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="19" y1="12" x2="5" y2="12"></line>
+                  <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+                กลับหน้าตาราง
+              </button>
+            </div>
+          </div>
+
+          <!-- Dashboard Filters -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+            <div class="lg:col-span-3">
+              <label for="dash-phase-select" class="block text-xs font-bold text-slate-600 mb-1.5">เลือกเฟสระบบน้ำ</label>
+              <select id="dash-phase-select" onchange="onDashboardPhaseChange()"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                <option value="phase1">ห้องทำน้ำ เฟส 1 (Point 14, 19)</option>
+                <option value="phase2">ห้องทำน้ำ เฟส 2 (Point A14, A23)</option>
+              </select>
+            </div>
+
+            <div class="lg:col-span-3">
+              <label for="dash-param-select" class="block text-xs font-bold text-slate-600 mb-1.5">เลือกค่าแสดงกราฟ (Dropdown)</label>
+              <select id="dash-param-select" onchange="renderDashboard()"
+                class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-indigo-50/50 text-sm font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+              </select>
+            </div>
+
+            <div class="lg:col-span-2">
+              <label for="dash-year-select" class="block text-xs font-bold text-slate-600 mb-1.5">กรองรายปี</label>
+              <select id="dash-year-select" onchange="renderDashboard()"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                <option value="all">ทุกปี</option>
+              </select>
+            </div>
+
+            <div class="lg:col-span-1">
+              <label for="dash-month-select" class="block text-xs font-bold text-slate-600 mb-1.5">รายเดือน</label>
+              <select id="dash-month-select" onchange="renderDashboard()"
+                class="w-full px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+                <option value="all">ทั้งหมด</option>
+                <option value="01">ม.ค.</option>
+                <option value="02">ก.พ.</option>
+                <option value="03">มี.ค.</option>
+                <option value="04">เม.ย.</option>
+                <option value="05">พ.ค.</option>
+                <option value="06">มิ.ย.</option>
+                <option value="07">ก.ค.</option>
+                <option value="08">ส.ค.</option>
+                <option value="09">ก.ย.</option>
+                <option value="10">ต.ค.</option>
+                <option value="11">พ.ย.</option>
+                <option value="12">ธ.ค.</option>
+              </select>
+            </div>
+
+            <!-- Target Editor -->
+            <div id="target-control-box" class="lg:col-span-3">
+              <label for="dash-target-input" class="block text-xs font-bold text-rose-700 mb-1.5">
+                Target เส้นปะ (<span id="dash-target-unit">µS/cm</span>)
+              </label>
+              <div class="flex gap-1.5">
+                <input type="number" step="0.001" id="dash-target-input"
+                  class="w-full px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50/40 text-sm font-mono font-bold text-rose-900 focus:ring-2 focus:ring-rose-500 outline-none" />
+                <button type="button" onclick="saveCurrentTarget()"
+                  class="px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition cursor-pointer shadow-xs">
+                  บันทึก
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dashboard Charts Container -->
+        <div id="dashboard-charts-container" class="space-y-6"></div>
+      </section>
+
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-3.5">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>ระบบบันทึกติดตามระบบน้ำ เฟส 1 และ 2 &bull; แผนก PEUT</span>
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="https://docs.google.com/spreadsheets/d/1F4juVb97Q-L9-Ub1RjfGSePKSuoI3Rj3rF-gj4kuYzA/edit" target="_blank" rel="noopener"
+             class="text-emerald-700 hover:text-emerald-900 font-semibold underline flex items-center gap-1">
+            เปิด Google Sheets ฐานข้อมูล
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== MODAL 1: CELL VALUE INPUT POPUP ==================== -->
+  <div id="cell-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-sky-50 border-b border-sky-100 flex items-center justify-between">
+        <div>
+          <span id="cell-modal-group" class="text-[11px] font-bold uppercase tracking-wider text-sky-700">PE (ตรวจเช็ค)</span>
+          <h3 id="cell-modal-title" class="text-lg font-bold text-slate-900">กรอกค่าพารามิเตอร์</h3>
+        </div>
+        <button onclick="closeCellModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="cell-modal-form" onsubmit="saveCellModal(event)" class="p-5 space-y-4">
+        <div id="cell-modal-hint" class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+          ระบุค่าที่ตรวจวัดได้
+        </div>
+
+        <div>
+          <label for="cell-modal-input" class="block text-xs font-bold text-slate-700 mb-1.5">
+            ค่าที่บันทึก <span id="cell-modal-unit-label" class="text-sky-700"></span>
+          </label>
+          <div class="flex items-center gap-2">
+            <input id="cell-modal-input"
+              class="w-full px-4 py-3 rounded-xl border border-slate-300 text-lg font-mono font-bold text-slate-900 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+            <span id="cell-modal-unit-badge" class="hidden px-3.5 py-3 rounded-xl bg-slate-100 border border-slate-200 text-sm font-bold text-slate-700 shrink-0">
+              µS/cm
+            </span>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeCellModal()"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
+            ยกเลิก
+          </button>
+          <button type="submit"
+            class="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+            บันทึกค่า
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: WRENCH NOTE POPUP ==================== -->
+  <div id="note-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-rose-50 border-b border-rose-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+            <!-- Wrench SVG -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">หมายเหตุ / แจ้งซ่อมบำรุง</h3>
+            <p id="note-modal-subtitle" class="text-xs text-slate-500">รายละเอียดสถานะประจำรายการ</p>
+          </div>
+        </div>
+        <button onclick="closeNoteModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form onsubmit="saveNoteModal(event)" class="p-5 space-y-4">
+        <div>
+          <label for="note-modal-textarea" class="block text-xs font-bold text-slate-700 mb-1.5">
+            รายละเอียดหมายเหตุ (หากมีข้อความ ไอคอนประแจจะเปลี่ยนเป็นสีแดง)
+          </label>
+          <textarea id="note-modal-textarea" rows="4" placeholder="พิมพ์หมายเหตุ อาการผิดปกติ หรือการแก้ไขเบื้องต้น... (เว้นว่างเพื่อล้างหมายเหตุ)"
+            class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm text-slate-800 focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <button type="button" onclick="clearNoteText()"
+            class="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+            ล้างหมายเหตุ
+          </button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeNoteModal()"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
+              ปิด
+            </button>
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+              บันทึกหมายเหตุ
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: PHOTO EVIDENCE UPLOAD / CAMERA POPUP ==================== -->
+  <div id="photo-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">รูปหลักฐานการตรวจเช็ค</h3>
+            <p id="photo-modal-subtitle" class="text-xs text-slate-500">ถ่ายภาพหรืออัปโหลดรูปภาพเพื่อเก็บลิงก์ใน Google Sheets</p>
+          </div>
+        </div>
+        <button onclick="closePhotoModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Existing or Selected Photo Preview -->
+        <div id="photo-preview-box" class="w-full min-h-[200px] max-h-[300px] rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 flex flex-col items-center justify-center overflow-hidden p-3 text-center">
+          <p class="text-xs text-slate-400">ยังไม่มีรูปหลักฐาน</p>
+        </div>
+
+        <!-- Existing Google Drive Link -->
+        <div id="photo-drive-link-box" class="hidden px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-emerald-800 truncate">ลิงก์รูปหลักฐานบน Google Drive</span>
+          <a id="photo-drive-link" href="#" target="_blank" rel="noopener"
+             class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0">
+            เปิดดูรูปเต็ม
+          </a>
+        </div>
+
+        <!-- Camera & Gallery Upload Buttons -->
+        <div class="grid grid-cols-2 gap-3">
+          <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+            <span>ถ่ายภาพทันที</span>
+            <input type="file" id="input-camera" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoSelected(event)" />
+          </label>
+
+          <label class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>อัปโหลดรูปภาพ</span>
+            <input type="file" id="input-gallery" accept="image/*" class="hidden" onchange="handlePhotoSelected(event)" />
+          </label>
+        </div>
+
+        <!-- Upload Progress / Status -->
+        <div id="photo-upload-status" class="hidden text-center text-xs font-semibold text-sky-700 py-1">
+          กำลังอัปโหลดรูปภาพไปยัง Google Drive และบันทึกลิงก์...
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closePhotoModal()"
+            class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
+            ปิดหน้าต่าง
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: CUSTOM CONFIRMATION ==================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">ยืนยันการดำเนินการ</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">คุณต้องการดำเนินการนี้ใช่หรือไม่?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition cursor-pointer">
+          ยกเลิก
+        </button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition cursor-pointer">
+          ยืนยัน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION JAVASCRIPT ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * PEUT Water Monitoring System (Phase 1 & Phase 2)
+     * - Case-insensitive Login (ID: PEUT / PASS: ut001)
+     * - Inline Table Row Creation + Click-to-Edit Cell Popup Modal
+     * - Wrench Note Icon (turns Red when note exists)
+     * - Recorder Person Icon + Photo Evidence Upload/Camera (Google Drive Link)
+     * - Monthly & Yearly Filters + A4 PDF Reports (Table & Dashboard)
+     * - Real-time Sync with Google Apps Script & Google Sheets
+     * ============================================================================
+     */
+
+    const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzSMXwSrgoObUUJ91c2xTH7ATW4iP67hfW34YRHUp-oRXs8luraDOFJiSc_e6nT7Rpf/exec';
+    const COMPANY_LOGO_URL = 'https://i.postimg.cc/6QYvmRb1/message-Image-1787986866051.jpg';
+
+    const STORAGE_KEY_DATA = 'peut_water_monitoring_data_v3';
+    const STORAGE_KEY_TARGETS = 'peut_water_monitoring_targets_v3';
+    const STORAGE_RECORDER_KEY = 'peut_water_default_recorder';
+    const SESSION_AUTH_KEY = 'peut_water_auth_logged_in';
+
+    const PHASE_CONFIG = {
+      phase1: {
+        number: '1',
+        title: 'ห้องทำน้ำ เฟส 1',
+        qcPwLabel: 'Point 14 (PW)',
+        qcWfiLabel: 'Point 19 (WFI)',
+        qcSummary: 'QC: Point 14 (PW) & Point 19 (WFI)'
+      },
+      phase2: {
+        number: '2',
+        title: 'ห้องทำน้ำ เฟส 2',
+        qcPwLabel: 'Point A14 (PW)',
+        qcWfiLabel: 'Point A23 (WFI)',
+        qcSummary: 'QC: Point A14 (PW) & Point A23 (WFI)'
+      }
+    };
+
+    const THAI_MONTHS = {
+      '01': 'มกราคม', '02': 'กุมภาพันธ์', '03': 'มีนาคม', '04': 'เมษายน',
+      '05': 'พฤษภาคม', '06': 'มิถุนายน', '07': 'กรกฎาคม', '08': 'สิงหาคม',
+      '09': 'กันยายน', '10': 'ตุลาคม', '11': 'พฤศจิกายน', '12': 'ธันวาคม'
+    };
+
+    const DEFAULT_TARGETS = {
+      phase1: { conductivity: 1.300, temperature: 25.0, flowRO1: 6.00, flowRO2: 4.80, flowEDI: 0.60, flowPW: 4.20, qcPW: 1.300, qcWFI: 1.100 },
+      phase2: { conductivity: 1.300, temperature: 25.0, flowRO1: 6.50, flowRO2: 5.50, flowEDI: 0.70, flowPW: 4.80, qcPW: 1.300, qcWFI: 1.100 }
+    };
+
+    function getDecimalsForParam(key) {
+      if (key === 'conductivity' || key === 'qcPW' || key === 'qcWFI') return 3;
+      if (key === 'temperature') return 1;
+      return 2;
+    }
+
+    function getParametersForPhase(phase) {
+      const cfg = PHASE_CONFIG[phase];
+      return [
+        { key: 'conductivity', group: 'PE (ตรวจเช็ค)', label: 'Conductivity', unit: 'µS/cm', step: '0.001', color: '#0284c7', bgColor: 'rgba(2, 132, 199, 0.12)', rule: 'max', ruleText: 'ไม่ควรเกิน Target (≤)', desc: 'ค่านำไฟฟ้าของน้ำในระบบ PE' },
+        { key: 'temperature', group: 'PE (ตรวจเช็ค)', label: 'Temperature', unit: '°C', step: '0.1', color: '#ea580c', bgColor: 'rgba(234, 88, 12, 0.12)', rule: 'max', ruleText: 'ไม่ควรเกิน Target (≤)', desc: 'อุณหภูมิน้ำในระบบส่วน PE' },
+        { key: 'flowRO1', group: 'PE (ตรวจเช็ค)', label: 'Flow RO1', unit: 'm³/hr', step: '0.01', color: '#0ea5e9', bgColor: 'rgba(14, 165, 233, 0.12)', rule: 'min', ruleText: 'ควรได้อย่างน้อย Target (≥)', desc: 'อัตราการไหลของน้ำออกจากระบบ RO1' },
+        { key: 'flowRO2', group: 'PE (ตรวจเช็ค)', label: 'Flow RO2', unit: 'm³/hr', step: '0.01', color: '#2563eb', bgColor: 'rgba(37, 99, 235, 0.12)', rule: 'min', ruleText: 'ควรได้อย่างน้อย Target (≥)', desc: 'อัตราการไหลของน้ำออกจากระบบ RO2' },
+        { key: 'flowEDI', group: 'PE (ตรวจเช็ค)', label: 'Flow น้ำทิ้ง EDI', unit: 'm³/hr', step: '0.01', color: '#7c3aed', bgColor: 'rgba(124, 58, 237, 0.12)', rule: 'max', ruleText: 'ไม่ควรเกิน Target (≤)', desc: 'อัตราการไหลของน้ำทิ้ง (Drain) จากชุด EDI' },
+        { key: 'flowPW', group: 'PE (ตรวจเช็ค)', label: 'Flow น้ำเติม PW', unit: 'm³/hr', step: '0.01', color: '#0891b2', bgColor: 'rgba(8, 145, 178, 0.12)', rule: 'min', ruleText: 'ควรได้อย่างน้อย Target (≥)', desc: 'คำนวณอัตโนมัติ: Flow RO2 − Flow น้ำทิ้ง EDI' },
+        { key: 'qcPW', group: 'QC (เช็ค)', label: `QC ${cfg.qcPwLabel}`, unit: 'µS/cm', step: '0.001', color: '#059669', bgColor: 'rgba(5, 150, 105, 0.12)', rule: 'max', ruleText: 'ไม่ควรเกิน Target (≤)', desc: `ค่า Conductivity ฝ่าย QC จุด ${cfg.qcPwLabel}` },
+        { key: 'qcWFI', group: 'QC (เช็ค)', label: `QC ${cfg.qcWfiLabel}`, unit: 'µS/cm', step: '0.001', color: '#0d9488', bgColor: 'rgba(13, 148, 136, 0.12)', rule: 'max', ruleText: 'ไม่ควรเกิน Target (≤)', desc: `ค่า Conductivity ฝ่าย QC จุด ${cfg.qcWfiLabel}` }
+      ];
+    }
+
+    // Application State
+    let appData = { phase1: [], phase2: [] };
+    let targetSettings = JSON.parse(JSON.stringify(DEFAULT_TARGETS));
+    let lastDataHash = '';
+    let currentView = 'phase1';
+    let currentPhase = 'phase1';
+    let dashboardPhase = 'phase1';
+    let activeCharts = [];
+    let pendingConfirmAction = null;
+    let pollIntervalId = null;
+    let isSyncing = false;
+
+    // Active Modal Contexts
+    let editingCellCtx = null;   // { phase, recordId, field, oldDate }
+    let editingNoteCtx = null;   // { phase, recordId }
+    let editingPhotoCtx = null;  // { phase, recordId }
+
+    // ==================== AUTHENTICATION ====================
+    function checkAuthOnLoad() {
+      const savedRecorder = localStorage.getItem(STORAGE_RECORDER_KEY) || '';
+      if (savedRecorder) {
+        document.getElementById('login-recorder').value = savedRecorder;
+      }
+
+      if (sessionStorage.getItem(SESSION_AUTH_KEY) === 'true') {
+        showMainApp();
+      } else {
+        document.getElementById('login-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+      }
+    }
+
+    function handleLogin(event) {
+      event.preventDefault();
+      const idVal = document.getElementById('login-id').value.trim().toUpperCase();
+      const passVal = document.getElementById('login-pass').value.trim().toUpperCase();
+      const recorderVal = document.getElementById('login-recorder').value.trim();
+      const errEl = document.getElementById('login-error');
+
+      if (idVal === 'PEUT' && passVal === 'UT001') {
+        errEl.classList.add('hidden');
+        sessionStorage.setItem(SESSION_AUTH_KEY, 'true');
+        if (recorderVal) {
+          localStorage.setItem(STORAGE_RECORDER_KEY, recorderVal);
+        }
+        showMainApp();
+        showToast('เข้าสู่ระบบสำเร็จ ยินดีต้อนรับแผนก PEUT', 'success');
+      } else {
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function handleLogout() {
+      openConfirmModal(
+        'ออกจากระบบ',
+        'คุณต้องการออกจากระบบบันทึกติดตามระบบน้ำใช่หรือไม่?',
+        () => {
+          sessionStorage.removeItem(SESSION_AUTH_KEY);
+          if (pollIntervalId) clearInterval(pollIntervalId);
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('login-screen').classList.remove('hidden');
+          document.getElementById('login-pass').value = '';
+        }
+      );
+    }
+
+    function showMainApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      loadLocalCache();
+      populateYearFilters();
+      switchView('phase1');
+      syncFromGAS(true);
+
+      // Real-time background polling every 15 seconds
+      if (pollIntervalId) clearInterval(pollIntervalId);
+      pollIntervalId = setInterval(() => {
+        // Avoid interrupting user while a modal is open
+        if (!editingCellCtx && !editingNoteCtx && !editingPhotoCtx && !isSyncing) {
+          syncFromGAS(true);
+        }
+      }, 15000);
+    }
+
+    // ==================== LOCAL CACHE & GAS REAL-TIME SYNC ====================
+    function loadLocalCache() {
+      try {
+        const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+        if (savedData) {
+          const parsed = JSON.parse(savedData);
+          if (parsed && Array.isArray(parsed.phase1) && Array.isArray(parsed.phase2)) {
+            appData = parsed;
+          }
+        }
+        const savedTargets = localStorage.getItem(STORAGE_KEY_TARGETS);
+        if (savedTargets) {
+          const parsedT = JSON.parse(savedTargets);
+          targetSettings = {
+            phase1: { ...DEFAULT_TARGETS.phase1, ...(parsedT.phase1 || {}) },
+            phase2: { ...DEFAULT_TARGETS.phase2, ...(parsedT.phase2 || {}) }
+          };
+        }
+      } catch (e) {
+        console.error('Cache load error:', e);
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appData));
+        localStorage.setItem(STORAGE_KEY_TARGETS, JSON.stringify(targetSettings));
+        lastDataHash = JSON.stringify({ data: appData, targets: targetSettings });
+      } catch (e) {
+        console.error('Cache save error:', e);
+      }
+    }
+
+    function setSyncStatus(state, text) {
+      const badge = document.getElementById('sync-status-badge');
+      const icon = document.getElementById('sync-icon');
+      if (!badge) return;
+
+      if (state === 'syncing') {
+        badge.className = 'inline-flex items-center gap-1.5 text-amber-600 font-semibold';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ${text || 'กำลังซิงค์...'}`;
+        if (icon) icon.classList.add('animate-spin');
+      } else if (state === 'online') {
+        badge.className = 'inline-flex items-center gap-1.5 text-emerald-700 font-semibold';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${text || 'ซิงค์เรียลไทม์แล้ว'}`;
+        if (icon) icon.classList.remove('animate-spin');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 text-rose-600 font-semibold';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> ${text || 'โหมดออฟไลน์'}`;
+        if (icon) icon.classList.remove('animate-spin');
+      }
+    }
+
+    async function syncFromGAS(silent = false) {
+      if (isSyncing) return;
+      isSyncing = true;
+      if (!silent) {
+        setSyncStatus('syncing', 'กำลังดึงข้อมูล...');
+      }
+
+      try {
+        const res = await fetch(`${GAS_WEBAPP_URL}?action=getAll&t=${Date.now()}`, {
+          method: 'GET',
+          redirect: 'follow'
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+
+        if (json && json.status === 'success') {
+          let nextData = appData;
+          if (json.data && Array.isArray(json.data.phase1) && Array.isArray(json.data.phase2)) {
+            nextData = {
+              phase1: [...json.data.phase1].sort((a, b) => normalizeSortKey(a).localeCompare(normalizeSortKey(b))),
+              phase2: [...json.data.phase2].sort((a, b) => normalizeSortKey(a).localeCompare(normalizeSortKey(b)))
+            };
+          }
+
+          let nextTargets = targetSettings;
+          if (json.targets) {
+            nextTargets = {
+              phase1: { ...DEFAULT_TARGETS.phase1, ...(json.targets.phase1 || {}) },
+              phase2: { ...DEFAULT_TARGETS.phase2, ...(json.targets.phase2 || {}) }
+            };
+          }
+
+          // ตรวจสอบว่าข้อมูลมีการเปลี่ยนแปลงจริงหรือไม่ เพื่อไม่ให้หน้าจอหรือกราฟกระพริบ
+          const nextHash = JSON.stringify({ data: nextData, targets: nextTargets });
+          const hasChanged = nextHash !== lastDataHash;
+
+          if (hasChanged) {
+            appData = nextData;
+            targetSettings = nextTargets;
+            lastDataHash = nextHash;
+            saveLocalCache();
+            populateYearFilters();
+
+            if (currentView === 'dashboard') {
+              renderDashboard();
+            } else {
+              renderTable();
+            }
+          }
+
+          const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+          setSyncStatus('online', `อัปเดตล่าสุด ${nowStr}`);
+          if (!silent) showToast(hasChanged ? 'ซิงค์ข้อมูลล่าสุดจาก Google Sheets เรียบร้อย' : 'ข้อมูลเป็นเวอร์ชันล่าสุดแล้ว', 'success');
+        } else {
+          throw new Error(json?.message || 'รูปแบบข้อมูลไม่ถูกต้อง');
+        }
+      } catch (err) {
+        console.warn('GAS Sync warning:', err);
+        setSyncStatus('offline', 'รอเชื่อมต่อ GAS');
+        if (!silent) showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ (แสดงข้อมูลในเครื่อง)', 'error');
+      } finally {
+        isSyncing = false;
+      }
+    }
+
+    async function postToGAS(payload) {
+      setSyncStatus('syncing', 'กำลังบันทึกขึ้นชีท...');
+      try {
+        const res = await fetch(GAS_WEBAPP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          redirect: 'follow'
+        });
+        const rawText = await res.text();
+        let json = null;
+        try {
+          json = JSON.parse(rawText);
+        } catch (parseErr) {
+          throw new Error('GAS ตอบกลับไม่ถูกต้อง (โปรดตรวจสอบการ Deploy เป็น New version และตั้งสิทธิ์ Anyone)');
+        }
+        if (json && json.status === 'success') {
+          const nowStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+          setSyncStatus('online', `บันทึกแล้ว ${nowStr}`);
+          return json;
+        } else {
+          throw new Error(json?.message || 'บันทึกไม่สำเร็จ');
+        }
+      } catch (err) {
+        console.error('GAS Post Error:', err);
+        setSyncStatus('offline', 'บันทึกในเครื่องแล้ว');
+        showToast(`บันทึกในเครื่องแล้ว แต่ซิงค์ไม่สำเร็จ: ${err.message}`, 'error');
+        return null;
+      }
+    }
+
+    // ==================== NAVIGATION ====================
+    function switchView(view) {
+      currentView = view;
+      const navP1 = document.getElementById('nav-phase1');
+      const navP2 = document.getElementById('nav-phase2');
+      const navDash = document.getElementById('nav-dashboard');
+      const secLog = document.getElementById('view-log');
+      const secDash = document.getElementById('view-dashboard');
+
+      const inactiveTab = 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900';
+      const activeP1 = 'bg-sky-600 text-white shadow-sm';
+      const activeP2 = 'bg-teal-600 text-white shadow-sm';
+      const inactiveDash = 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100';
+      const activeDash = 'bg-indigo-600 text-white shadow-sm';
+
+      navP1.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${view === 'phase1' ? activeP1 : inactiveTab}`;
+      navP2.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${view === 'phase2' ? activeP2 : inactiveTab}`;
+      navDash.className = `px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${view === 'dashboard' ? activeDash : inactiveDash}`;
+
+      if (view === 'phase1' || view === 'phase2') {
+        currentPhase = view;
+        secLog.classList.remove('hidden');
+        secDash.classList.add('hidden');
+        updatePhaseLabels();
+        renderTable();
+      } else if (view === 'dashboard') {
+        secLog.classList.add('hidden');
+        secDash.classList.remove('hidden');
+        document.getElementById('dash-phase-select').value = dashboardPhase;
+        populateDashboardDropdown();
+        renderDashboard();
+      }
+    }
+
+    function openDashboard(phaseToOpen) {
+      dashboardPhase = phaseToOpen || currentPhase || 'phase1';
+      switchView('dashboard');
+    }
+
+    function updatePhaseLabels() {
+      const cfg = PHASE_CONFIG[currentPhase];
+      const badge = document.getElementById('phase-badge-icon');
+      badge.textContent = cfg.number;
+      badge.className = currentPhase === 'phase1'
+        ? 'w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-xl shrink-0'
+        : 'w-12 h-12 rounded-2xl bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xl shrink-0';
+
+      document.getElementById('phase-title').textContent = cfg.title;
+      document.getElementById('phase-qc-tag').textContent = cfg.qcSummary;
+      document.getElementById('th-qc-pw').innerHTML = `${cfg.qcPwLabel}<br><span class="text-emerald-700 font-normal">(µS/cm)</span>`;
+      document.getElementById('th-qc-wfi').innerHTML = `${cfg.qcWfiLabel}<br><span class="text-emerald-700 font-normal">(µS/cm)</span>`;
+    }
+
+    // ==================== YEAR / MONTH FILTERS ====================
+    function populateYearFilters() {
+      const years = new Set(['2026', '2027', '2028', '2029', '2030']);
+      const currentYear = String(new Date().getFullYear());
+      years.add(currentYear);
+
+      [...appData.phase1, ...appData.phase2].forEach(r => {
+        if (r.date && r.date.length >= 4) {
+          years.add(r.date.slice(0, 4));
+        }
+      });
+
+      const sortedYears = [...years].sort((a, b) => a.localeCompare(b));
+      const newOptionsHtml = `<option value="all">ทุกปี</option>` +
+        sortedYears.map(y => `<option value="${y}">${parseInt(y, 10) + 543} (${y})</option>`).join('');
+
+      ['filter-year', 'dash-year-select'].forEach(elId => {
+        const sel = document.getElementById(elId);
+        if (!sel) return;
+        // อัปเดตเฉพาะเมื่อรายการปีเปลี่ยนจริง ป้องกัน dropdown กระพริบ
+        if (sel.dataset.yearList === sortedYears.join(',')) return;
+        const prev = sel.value;
+        sel.innerHTML = newOptionsHtml;
+        sel.dataset.yearList = sortedYears.join(',');
+        if ([...sel.options].some(o => o.value === prev)) {
+          sel.value = prev;
+        }
+      });
+    }
+
+    function resetDateFilters() {
+      document.getElementById('filter-year').value = 'all';
+      document.getElementById('filter-month').value = 'all';
+      renderTable();
+    }
+
+    function normalizeSortKey(rec) {
+      const d = String(rec.date || '').trim();
+      const tRaw = String(rec.time || '').trim();
+      const match = tRaw.match(/^(\d{1,2}):(\d{2})/);
+      const t = match ? `${match[1].padStart(2, '0')}:${match[2]}` : tRaw;
+      return `${d} ${t}`;
+    }
+
+    function getFilteredRecords(phase, yearVal, monthVal) {
+      let records = [...appData[phase]];
+      if (yearVal && yearVal !== 'all') {
+        records = records.filter(r => r.date && r.date.startsWith(yearVal));
+      }
+      if (monthVal && monthVal !== 'all') {
+        records = records.filter(r => r.date && r.date.slice(5, 7) === monthVal);
+      }
+      records.sort((a, b) => normalizeSortKey(a).localeCompare(normalizeSortKey(b)));
+      return records;
+    }
+
+    function sortRecords(phase) {
+      appData[phase].sort((a, b) => normalizeSortKey(a).localeCompare(normalizeSortKey(b)));
+    }
+
+    // ==================== ADD NEW ROW & INLINE CELL POPUP ====================
+    async function addNewRow() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      const defaultRecorder = localStorage.getItem(STORAGE_RECORDER_KEY) || '';
+
+      const newRecord = {
+        id: `${currentPhase}-${Date.now()}`,
+        date: `${yyyy}-${mm}-${dd}`,
+        time: `${hh}:${min}`,
+        conductivity: '',
+        temperature: '',
+        flowRO1: '',
+        flowRO2: '',
+        flowEDI: '',
+        flowPW: '',
+        qcPW: '',
+        qcWFI: '',
+        recorder: defaultRecorder,
+        note: '',
+        photoUrl: ''
+      };
+
+      appData[currentPhase].push(newRecord);
+      sortRecords(currentPhase);
+      saveLocalCache();
+      populateYearFilters();
+
+      // If filter hides today's month/year, reset to show the newly added row
+      const fYear = document.getElementById('filter-year').value;
+      const fMonth = document.getElementById('filter-month').value;
+      if ((fYear !== 'all' && fYear !== String(yyyy)) || (fMonth !== 'all' && fMonth !== mm)) {
+        resetDateFilters();
+      } else {
+        renderTable();
+      }
+
+      showToast('เพิ่มช่องบันทึกใหม่แล้ว แตะที่ช่องในตารางเพื่อกรอกค่า', 'info');
+      await postToGAS({ action: 'upsert', phase: currentPhase, record: newRecord });
+    }
+
+    function openCellModal(recordId, field) {
+      const rec = appData[currentPhase].find(r => r.id === recordId);
+      if (!rec) return;
+
+      editingCellCtx = { phase: currentPhase, recordId, field, oldDate: rec.date };
+
+      const cfg = PHASE_CONFIG[currentPhase];
+      const fieldMeta = {
+        date: { group: 'ข้อมูลเวลา', title: 'วันที่บันทึก (Date)', type: 'date', unit: '', hint: 'เลือกวันที่ต้องการบันทึก (ระบบจะจัดเก็บแยกชีทรายเดือนให้อัตโนมัติ)' },
+        time: { group: 'ข้อมูลเวลา', title: 'เวลาบันทึก (Time)', type: 'time', unit: 'น.', hint: 'ระบุเวลาที่ตรวจวัดระบบน้ำ' },
+        conductivity: { group: 'PE (ตรวจเช็ค)', title: 'Conductivity', type: 'number', step: '0.001', unit: 'µS/cm', hint: `Target เส้นปะ: ≤ ${Number(targetSettings[currentPhase].conductivity).toFixed(3)} µS/cm (ทศนิยม 3 ตำแหน่ง)` },
+        temperature: { group: 'PE (ตรวจเช็ค)', title: 'Temperature', type: 'number', step: '0.1', unit: '°C', hint: `Target เส้นปะ: ≤ ${Number(targetSettings[currentPhase].temperature).toFixed(1)} °C` },
+        flowRO1: { group: 'PE (ตรวจเช็ค)', title: 'Flow RO1', type: 'number', step: '0.01', unit: 'm³/hr', hint: `Target เส้นปะ: ≥ ${Number(targetSettings[currentPhase].flowRO1).toFixed(2)} m³/hr` },
+        flowRO2: { group: 'PE (ตรวจเช็ค)', title: 'Flow RO2', type: 'number', step: '0.01', unit: 'm³/hr', hint: `Target เส้นปะ: ≥ ${Number(targetSettings[currentPhase].flowRO2).toFixed(2)} m³/hr (คำนวณ Flow น้ำเติม PW อัตโนมัติ)` },
+        flowEDI: { group: 'PE (ตรวจเช็ค)', title: 'Flow น้ำทิ้ง EDI', type: 'number', step: '0.01', unit: 'm³/hr', hint: `Target เส้นปะ: ≤ ${Number(targetSettings[currentPhase].flowEDI).toFixed(2)} m³/hr (คำนวณ Flow น้ำเติม PW อัตโนมัติ)` },
+        qcPW: { group: 'QC (เช็ค)', title: cfg.qcPwLabel, type: 'number', step: '0.001', unit: 'µS/cm', hint: `Target เส้นปะ: ≤ ${Number(targetSettings[currentPhase].qcPW).toFixed(3)} µS/cm (ทศนิยม 3 ตำแหน่ง)` },
+        qcWFI: { group: 'QC (เช็ค)', title: cfg.qcWfiLabel, type: 'number', step: '0.001', unit: 'µS/cm', hint: `Target เส้นปะ: ≤ ${Number(targetSettings[currentPhase].qcWFI).toFixed(3)} µS/cm (ทศนิยม 3 ตำแหน่ง)` },
+        recorder: { group: 'ผู้ปฏิบัติงาน', title: 'ชื่อผู้บันทึกข้อมูล', type: 'text', unit: '', hint: 'กรอกชื่อพนักงานหรือช่างผู้ตรวจเช็ค' }
+      };
+
+      const meta = fieldMeta[field];
+      if (!meta) return;
+
+      document.getElementById('cell-modal-group').textContent = meta.group;
+      document.getElementById('cell-modal-title').textContent = meta.title;
+      document.getElementById('cell-modal-hint').textContent = meta.hint;
+      document.getElementById('cell-modal-unit-label').textContent = meta.unit ? `(${meta.unit})` : '';
+
+      const unitBadge = document.getElementById('cell-modal-unit-badge');
+      if (meta.unit) {
+        unitBadge.textContent = meta.unit;
+        unitBadge.classList.remove('hidden');
+      } else {
+        unitBadge.classList.add('hidden');
+      }
+
+      const input = document.getElementById('cell-modal-input');
+      input.type = meta.type;
+      if (meta.step) input.step = meta.step; else input.removeAttribute('step');
+      input.placeholder = meta.type === 'number' ? 'กรอกตัวเลข...' : meta.type === 'text' ? 'กรอกชื่อผู้บันทึก...' : '';
+      let fieldVal = rec[field] !== undefined && rec[field] !== null ? String(rec[field]) : '';
+      if (field === 'time' && /^\d{1,2}:\d{2}/.test(fieldVal)) {
+        const [hh, mm] = fieldVal.split(':');
+        fieldVal = `${hh.padStart(2, '0')}:${mm.slice(0, 2)}`;
+      }
+      input.value = fieldVal;
+
+      const modal = document.getElementById('cell-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => { input.focus(); if (meta.type !== 'date' && meta.type !== 'time') input.select(); }, 60);
+    }
+
+    function closeCellModal() {
+      const modal = document.getElementById('cell-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingCellCtx = null;
+    }
+
+    async function saveCellModal(event) {
+      event.preventDefault();
+      if (!editingCellCtx) return;
+
+      const { phase, recordId, field, oldDate } = editingCellCtx;
+      const rec = appData[phase].find(r => r.id === recordId);
+      if (!rec) return;
+
+      const rawVal = document.getElementById('cell-modal-input').value.trim();
+
+      if (['conductivity', 'temperature', 'flowRO1', 'flowRO2', 'flowEDI', 'qcPW', 'qcWFI'].includes(field)) {
+        rec[field] = rawVal === '' ? '' : parseFloat(rawVal);
+        // Auto-calculate Flow น้ำเติม PW = Flow RO2 - Flow น้ำทิ้ง EDI
+        if (rec.flowRO2 !== '' && rec.flowEDI !== '' && !isNaN(rec.flowRO2) && !isNaN(rec.flowEDI)) {
+          rec.flowPW = +(Number(rec.flowRO2) - Number(rec.flowEDI)).toFixed(2);
+        } else {
+          rec.flowPW = '';
+        }
+      } else if (field === 'recorder') {
+        rec.recorder = rawVal;
+        if (rawVal) localStorage.setItem(STORAGE_RECORDER_KEY, rawVal);
+      } else {
+        if (!rawVal) {
+          showToast('กรุณาระบุข้อมูลให้ครบถ้วน', 'error');
+          return;
+        }
+        rec[field] = rawVal;
+      }
+
+      sortRecords(phase);
+      saveLocalCache();
+      populateYearFilters();
+      closeCellModal();
+      renderTable();
+
+      await postToGAS({ action: 'upsert', phase, record: rec, oldDate });
+    }
+
+    // ==================== WRENCH NOTE MODAL ====================
+    function openNoteModal(recordId) {
+      const rec = appData[currentPhase].find(r => r.id === recordId);
+      if (!rec) return;
+      editingNoteCtx = { phase: currentPhase, recordId };
+
+      document.getElementById('note-modal-subtitle').textContent = `วันที่ ${formatThaiDate(rec.date)} เวลา ${rec.time} น. (${PHASE_CONFIG[currentPhase].title})`;
+      document.getElementById('note-modal-textarea').value = rec.note || '';
+
+      const modal = document.getElementById('note-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('note-modal-textarea').focus(), 60);
+    }
+
+    function closeNoteModal() {
+      const modal = document.getElementById('note-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingNoteCtx = null;
+    }
+
+    function clearNoteText() {
+      document.getElementById('note-modal-textarea').value = '';
+    }
+
+    async function saveNoteModal(event) {
+      event.preventDefault();
+      if (!editingNoteCtx) return;
+
+      const { phase, recordId } = editingNoteCtx;
+      const rec = appData[phase].find(r => r.id === recordId);
+      if (!rec) return;
+
+      rec.note = document.getElementById('note-modal-textarea').value.trim();
+      saveLocalCache();
+      closeNoteModal();
+      renderTable();
+      showToast(rec.note ? 'บันทึกหมายเหตุเรียบร้อย (สถานะประแจสีแดง)' : 'ล้างหมายเหตุเรียบร้อย', 'success');
+
+      await postToGAS({ action: 'upsert', phase, record: rec });
+    }
+
+    // ==================== PHOTO EVIDENCE MODAL (CAMERA / UPLOAD) ====================
+    function openPhotoModal(recordId) {
+      const rec = appData[currentPhase].find(r => r.id === recordId);
+      if (!rec) return;
+      editingPhotoCtx = { phase: currentPhase, recordId };
+
+      document.getElementById('photo-modal-subtitle').textContent = `วันที่ ${formatThaiDate(rec.date)} เวลา ${rec.time} น. (${PHASE_CONFIG[currentPhase].title})`;
+      document.getElementById('photo-upload-status').classList.add('hidden');
+      document.getElementById('input-camera').value = '';
+      document.getElementById('input-gallery').value = '';
+
+      renderPhotoPreview(rec.photoUrl);
+
+      const modal = document.getElementById('photo-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePhotoModal() {
+      const modal = document.getElementById('photo-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingPhotoCtx = null;
+    }
+
+    function renderPhotoPreview(url) {
+      const previewBox = document.getElementById('photo-preview-box');
+      const linkBox = document.getElementById('photo-drive-link-box');
+      const linkEl = document.getElementById('photo-drive-link');
+
+      if (url) {
+        // Convert Google Drive view URL to direct thumbnail/preview if needed
+        let displaySrc = url;
+        const driveMatch = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
+        if (driveMatch && driveMatch[1]) {
+          displaySrc = `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
+        }
+        previewBox.innerHTML = `
+          <img src="${displaySrc}" alt="รูปหลักฐาน"
+               onerror="this.src='https://placehold.co/400x260/e2e8f0/475569?text=Image+Saved+on+Drive'"
+               class="max-h-[260px] w-auto object-contain rounded-xl shadow-xs" />
+        `;
+        linkBox.classList.remove('hidden');
+        linkEl.href = url;
+      } else {
+        previewBox.innerHTML = `
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-12 h-12 text-slate-300 mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <p class="text-xs font-medium text-slate-500">ยังไม่มีรูปหลักฐาน กดปุ่มถ่ายภาพหรืออัปโหลดด้านล่าง</p>
+        `;
+        linkBox.classList.add('hidden');
+      }
+    }
+
+    function handlePhotoSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !editingPhotoCtx) return;
+
+      const statusEl = document.getElementById('photo-upload-status');
+      statusEl.classList.remove('hidden');
+      statusEl.textContent = 'กำลังย่อขนาดและอัปโหลดรูปภาพไปยัง Google Drive...';
+
+      // Compress image via Canvas before uploading to GAS
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = async () => {
+          const maxDim = 1280;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+            else { w = Math.round((w * maxDim) / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          const base64Data = dataUrl.split(',')[1];
+
+          // Immediate local preview
+          document.getElementById('photo-preview-box').innerHTML =
+            `<img src="${dataUrl}" alt="Preview" class="max-h-[260px] w-auto object-contain rounded-xl shadow-xs" />`;
+
+          const { phase, recordId } = editingPhotoCtx;
+          const rec = appData[phase].find(r => r.id === recordId);
+          if (!rec) return;
+
+          const fileName = `${phase}_${rec.date}_${rec.time.replace(':', '')}_${Date.now()}.jpg`;
+          const res = await postToGAS({
+            action: 'uploadPhoto',
+            phase,
+            recordId,
+            date: rec.date,
+            fileName,
+            mimeType: 'image/jpeg',
+            base64Data
+          });
+
+          if (res && res.photoUrl) {
+            rec.photoUrl = res.photoUrl;
+            saveLocalCache();
+            renderPhotoPreview(rec.photoUrl);
+            renderTable();
+            statusEl.textContent = 'อัปโหลดรูปภาพและบันทึกลิงก์ลง Google Sheets สำเร็จ!';
+            showToast('อัปโหลดรูปหลักฐานสำเร็จ', 'success');
+          } else {
+            statusEl.textContent = 'อัปโหลดไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า GAS';
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==================== DELETE RECORD ====================
+    function confirmDeleteRecord(id) {
+      const rec = appData[currentPhase].find(r => r.id === id);
+      if (!rec) return;
+      openConfirmModal(
+        'ยืนยันการลบแถวข้อมูล',
+        `คุณต้องการลบข้อมูลวันที่ ${formatThaiDate(rec.date)} เวลา ${rec.time} น. ออกจากตารางและ Google Sheets ใช่หรือไม่?`,
+        async () => {
+          const targetDate = rec.date;
+          appData[currentPhase] = appData[currentPhase].filter(r => r.id !== id);
+          saveLocalCache();
+          renderTable();
+          showToast('ลบข้อมูลเรียบร้อยแล้ว', 'info');
+          await postToGAS({ action: 'delete', phase: currentPhase, recordId: id, date: targetDate });
+        }
+      );
+    }
+
+    // ==================== TABLE RENDERING ====================
+    function isOutOfTarget(phase, paramKey, value) {
+      if (value === '' || value === null || value === undefined || isNaN(value)) return false;
+      const params = getParametersForPhase(phase);
+      const p = params.find(item => item.key === paramKey);
+      const target = targetSettings[phase][paramKey];
+      if (!p || typeof target !== 'number') return false;
+      return p.rule === 'max' ? Number(value) > target : Number(value) < target;
+    }
+
+    function renderEditableValueCell(rec, field, decimals, unit, extraBg = '') {
+      const val = rec[field];
+      const hasVal = val !== '' && val !== null && val !== undefined && !isNaN(val);
+      const out = hasVal && isOutOfTarget(currentPhase, field, val);
+
+      let inner = `<span class="text-slate-300 text-xs font-normal">+ กรอก</span>`;
+      if (hasVal) {
+        const formatted = Number(val).toFixed(decimals);
+        inner = out
+          ? `<span class="target-alert-badge"><span>${formatted}</span></span>`
+          : `<span class="font-mono font-semibold text-slate-800">${formatted}</span>`;
+      }
+
+      return `
+        <td onclick="openCellModal('${rec.id}', '${field}')"
+            title="แตะเพื่อบันทึก/แก้ไข (${unit})"
+            class="border border-slate-200 px-2 py-2.5 ${extraBg} hover:bg-sky-100/70 cursor-pointer transition-colors select-none">
+          ${inner}
+        </td>
+      `;
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('table-body');
+      const emptyEl = document.getElementById('table-empty');
+      const yearVal = document.getElementById('filter-year').value;
+      const monthVal = document.getElementById('filter-month').value;
+
+      const records = getFilteredRecords(currentPhase, yearVal, monthVal);
+      const displayRecords = records; // เรียงวันที่จากน้อยไปมาก (เก่าไปใหม่) ทั้งเฟส 1 และเฟส 2
+      document.getElementById('record-count-badge').textContent = `${displayRecords.length} รายการ`;
+
+      if (displayRecords.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      tbody.innerHTML = displayRecords.map(rec => {
+        const hasPwFlow = rec.flowPW !== '' && rec.flowPW !== null && rec.flowPW !== undefined && !isNaN(rec.flowPW);
+        const pwOut = hasPwFlow && isOutOfTarget(currentPhase, 'flowPW', rec.flowPW);
+        const pwDisplay = hasPwFlow
+          ? (pwOut
+              ? `<span class="target-alert-badge"><span>${Number(rec.flowPW).toFixed(2)}</span></span>`
+              : `<span class="font-mono font-bold text-sky-900">${Number(rec.flowPW).toFixed(2)}</span>`)
+          : `<span class="text-slate-400 text-xs">-</span>`;
+
+        const hasNote = rec.note && rec.note.trim().length > 0;
+        const hasPhoto = rec.photoUrl && rec.photoUrl.trim().length > 0;
+
+        return `
+          <tr class="hover:bg-slate-50/70 transition-colors text-center">
+            <!-- Date -->
+            <td onclick="openCellModal('${rec.id}', 'date')" title="แตะเพื่อแก้ไขวันที่"
+                class="border border-slate-200 px-2.5 py-2.5 font-semibold text-slate-800 whitespace-nowrap hover:bg-sky-50 cursor-pointer">
+              ${formatThaiDate(rec.date)}
+            </td>
+
+            <!-- Time -->
+            <td onclick="openCellModal('${rec.id}', 'time')" title="แตะเพื่อแก้ไขเวลา"
+                class="border border-slate-200 px-2.5 py-2.5 font-mono text-slate-700 whitespace-nowrap hover:bg-sky-50 cursor-pointer">
+              ${rec.time || '--:--'} น.
+            </td>
+            <!-- PE 6 Columns -->
+            ${renderEditableValueCell(rec, 'conductivity', 3, 'µS/cm')}
+            ${renderEditableValueCell(rec, 'temperature', 1, '°C')}
+            ${renderEditableValueCell(rec, 'flowRO1', 2, 'm³/hr')}
+            ${renderEditableValueCell(rec, 'flowRO2', 2, 'm³/hr')}
+            ${renderEditableValueCell(rec, 'flowEDI', 2, 'm³/hr')}
+
+            <!-- Auto-Calculated Flow น้ำเติม PW -->
+            <td class="border border-slate-200 px-2 py-2.5 bg-sky-50/70" title="คำนวณอัตโนมัติ: Flow RO2 - Flow น้ำทิ้ง EDI">
+              ${pwDisplay}
+            </td>
+
+            <!-- QC 2 Columns -->
+            ${renderEditableValueCell(rec, 'qcPW', 3, 'µS/cm', 'bg-emerald-50/30')}
+            ${renderEditableValueCell(rec, 'qcWFI', 3, 'µS/cm', 'bg-emerald-50/30')}
+
+            <!-- Recorder (Person Icon) -->
+            <td onclick="openCellModal('${rec.id}', 'recorder')" title="แตะเพื่อระบุชื่อผู้บันทึก"
+                class="border border-slate-200 px-2.5 py-2 hover:bg-sky-50 cursor-pointer">
+              <div class="inline-flex items-center justify-center gap-1.5 max-w-[120px]">
+                <span class="w-6 h-6 rounded-full ${rec.recorder ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-400'} flex items-center justify-center shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                </span>
+                <span class="text-xs truncate ${rec.recorder ? 'font-semibold text-slate-800' : 'text-slate-400'}">
+                  ${escapeHtml(rec.recorder || 'ระบุชื่อ')}
+                </span>
+              </div>
+            </td>
+
+            <!-- Wrench Note Status Icon -->
+            <td class="border border-slate-200 px-2 py-2">
+              <button onclick="openNoteModal('${rec.id}')"
+                title="${hasNote ? 'มีหมายเหตุ: ' + escapeHtml(rec.note) : 'กดเพื่อเพิ่มหมายเหตุ'}"
+                class="relative p-2 rounded-xl border transition cursor-pointer ${hasNote ? 'bg-rose-100 text-rose-600 border-rose-300 hover:bg-rose-200 shadow-xs' : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100 hover:text-slate-600'}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                </svg>
+                ${hasNote ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-600 ring-2 ring-white"></span>' : ''}
+              </button>
+            </td>
+
+            <!-- Photo Evidence Icon -->
+            <td class="border border-slate-200 px-2 py-2">
+              <button onclick="openPhotoModal('${rec.id}')"
+                title="${hasPhoto ? 'มีรูปหลักฐานแล้ว กดเพื่อดูหรือเปลี่ยนรูป' : 'กดเพื่อถ่ายภาพหรืออัปโหลดรูปหลักฐาน'}"
+                class="relative p-2 rounded-xl border transition cursor-pointer ${hasPhoto ? 'bg-emerald-100 text-emerald-700 border-emerald-300 hover:bg-emerald-200 shadow-xs' : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100 hover:text-sky-600'}">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <polyline points="21 15 16 10 5 21"></polyline>
+                </svg>
+                ${hasPhoto ? '<span class="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-600 ring-2 ring-white"></span>' : ''}
+              </button>
+            </td>
+
+            <!-- Delete Row -->
+            <td class="border border-slate-200 px-1.5 py-2">
+              <button onclick="confirmDeleteRecord('${rec.id}')" title="ลบแถวนี้"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== DASHBOARD & CHART.JS ====================
+    function onDashboardPhaseChange() {
+      dashboardPhase = document.getElementById('dash-phase-select').value;
+      const prevSelected = document.getElementById('dash-param-select').value;
+      populateDashboardDropdown(prevSelected);
+      renderDashboard();
+    }
+
+    function populateDashboardDropdown(keepValue) {
+      const select = document.getElementById('dash-param-select');
+      const params = getParametersForPhase(dashboardPhase);
+
+      let optionsHtml = '';
+      params.forEach(p => {
+        optionsHtml += `<option value="${p.key}">[${p.group}] ${p.label} (${p.unit})</option>`;
+      });
+      optionsHtml += `<option value="ALL">📊 แสดงทั้งหมด (แยกกราฟครบทั้ง 8 ค่า)</option>`;
+
+      select.innerHTML = optionsHtml;
+      if (keepValue && [...select.options].some(o => o.value === keepValue)) {
+        select.value = keepValue;
+      } else {
+        select.value = 'conductivity';
+      }
+    }
+
+    async function saveCurrentTarget() {
+      const paramKey = document.getElementById('dash-param-select').value;
+      if (paramKey === 'ALL') return;
+      const val = parseFloat(document.getElementById('dash-target-input').value);
+      if (isNaN(val)) {
+        showToast('กรุณาระบุค่า Target เป็นตัวเลข', 'error');
+        return;
+      }
+      targetSettings[dashboardPhase][paramKey] = val;
+      saveLocalCache();
+      renderDashboard();
+      showToast('อัปเดตค่า Target เส้นปะเรียบร้อยแล้ว', 'success');
+      await postToGAS({ action: 'saveTargets', targets: targetSettings });
+    }
+
+    function destroyActiveCharts() {
+      activeCharts.forEach(chart => { try { chart.destroy(); } catch (e) {} });
+      activeCharts = [];
+    }
+
+    const targetLabelPlugin = {
+      id: 'targetLabelPlugin',
+      afterDatasetsDraw(chart, args, pluginOptions) {
+        if (!pluginOptions || pluginOptions.targetValue === undefined) return;
+        const { ctx, chartArea: { left, right, top, bottom }, scales: { y } } = chart;
+        const yPos = y.getPixelForValue(pluginOptions.targetValue);
+        if (yPos < top - 10 || yPos > bottom + 10) return;
+
+        // ลากเส้นปะ Target ยาวเต็มความกว้างตลอดทั้งกราฟ/ทั้งเดือน
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([8, 5]);
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#e11d48';
+        ctx.moveTo(left, yPos);
+        ctx.lineTo(right, yPos);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // ป้ายระบุค่า Target มุมขวาบนของเส้นปะ
+        const decimals = pluginOptions.decimals !== undefined ? pluginOptions.decimals : 2;
+        const text = `Target: ${Number(pluginOptions.targetValue).toFixed(decimals)} ${pluginOptions.unit}`;
+        ctx.font = 'bold 11px Inter, Sarabun, sans-serif';
+        const textWidth = ctx.measureText(text).width;
+        const boxW = textWidth + 16;
+        const boxH = 22;
+        const boxX = right - boxW - 6;
+        const boxY = Math.max(top + 2, yPos - boxH - 4);
+
+        ctx.fillStyle = '#e11d48';
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, boxX + boxW / 2, boxY + boxH / 2);
+        ctx.restore();
+      }
+    };
+
+    function renderDashboard() {
+      destroyActiveCharts();
+
+      const container = document.getElementById('dashboard-charts-container');
+      const selectedKey = document.getElementById('dash-param-select').value;
+      const yearVal = document.getElementById('dash-year-select').value;
+      const monthVal = document.getElementById('dash-month-select').value;
+      const targetBox = document.getElementById('target-control-box');
+      const params = getParametersForPhase(dashboardPhase);
+      const cfg = PHASE_CONFIG[dashboardPhase];
+
+      const records = getFilteredRecords(dashboardPhase, yearVal, monthVal);
+
+      if (selectedKey === 'ALL') {
+        targetBox.classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('dash-target-input').value = '';
+        document.getElementById('dash-target-unit').textContent = 'เลือกทีละค่า';
+      } else {
+        targetBox.classList.remove('opacity-50', 'pointer-events-none');
+        const currentParam = params.find(p => p.key === selectedKey);
+        const dec = getDecimalsForParam(selectedKey);
+        const targetInput = document.getElementById('dash-target-input');
+        targetInput.step = currentParam ? currentParam.step : '0.01';
+        targetInput.value = Number(targetSettings[dashboardPhase][selectedKey]).toFixed(dec);
+        document.getElementById('dash-target-unit').textContent = currentParam ? currentParam.unit : '';
+      }
+
+      if (records.length === 0 && monthVal === 'all') {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
+            <p class="text-base font-bold text-slate-700">ยังไม่มีข้อมูลใน ${cfg.title} สำหรับช่วงเวลาที่เลือก</p>
+            <p class="text-sm mt-1">กรุณาบันทึกข้อมูลในตาราง หรือเลือกเดือนที่ต้องการเพื่อดูเส้นปะ Target ตลอดทั้งเดือน</p>
+          </div>
+        `;
+        return;
+      }
+
+      const paramsToRender = selectedKey === 'ALL' ? params : params.filter(p => p.key === selectedKey);
+      const isSingle = paramsToRender.length === 1;
+
+      container.innerHTML = `<div class="${isSingle ? 'grid grid-cols-1' : 'grid grid-cols-1 lg:grid-cols-2'} gap-6">` +
+        paramsToRender.map(param => buildChartCardHTML(param, records, cfg, isSingle, yearVal, monthVal)).join('') +
+        `</div>`;
+
+      paramsToRender.forEach(param => initChartInstance(param, records, yearVal, monthVal));
+    }
+
+    function getValidRecordsForParam(records, key) {
+      return records.filter(r => r[key] !== '' && r[key] !== null && r[key] !== undefined && !isNaN(r[key]));
+    }
+
+    function buildChartCardHTML(param, records, cfg, isSingle, yearVal, monthVal) {
+      const validRecs = getValidRecordsForParam(records, param.key);
+      const target = Number(targetSettings[dashboardPhase][param.key]);
+      const decimals = getDecimalsForParam(param.key);
+
+      if (validRecs.length === 0 && monthVal === 'all') {
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-slate-500">
+            <h3 class="font-bold text-slate-800">${param.label} (${param.unit})</h3>
+            <p class="text-xs mt-1">ยังไม่มีค่าตัวเลขที่บันทึกไว้สำหรับพารามิเตอร์นี้</p>
+          </div>
+        `;
+      }
+
+      const values = validRecs.map(r => Number(r[param.key]));
+      const hasValues = values.length > 0;
+      const latest = hasValues ? values[values.length - 1] : null;
+      const min = hasValues ? Math.min(...values) : null;
+      const max = hasValues ? Math.max(...values) : null;
+      const avg = hasValues ? values.reduce((a, b) => a + b, 0) / values.length : null;
+      const outCount = values.filter(v => param.rule === 'max' ? v > target : v < target).length;
+      const latestOut = hasValues && (param.rule === 'max' ? latest > target : latest < target);
+
+      const statusBadge = !hasValues
+        ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">รอข้อมูลบันทึก (แสดงเส้น Target ทั้งเดือน)</span>`
+        : outCount === 0
+          ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">✓ ผ่านเกณฑ์ทั้งหมด (${values.length}/${values.length})</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠ เกินเกณฑ์ ${outCount} จาก ${values.length} จุด</span>`;
+
+      const footerRangeText = hasValues
+        ? `ข้อมูล: <strong class="text-slate-700">${formatThaiDate(validRecs[0].date)}</strong> ถึง <strong class="text-slate-700">${formatThaiDate(validRecs[validRecs.length - 1].date)}</strong> (${validRecs.length} จุด)`
+        : `ช่วงแสดงผล: <strong class="text-slate-700">${getPeriodLabel(yearVal, monthVal)}</strong> (เส้นปะ Target เต็มเดือน)`;
+
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col" data-chart-key="${param.key}">
+          <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold ${param.group.startsWith('PE') ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800'}">${param.group}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">${cfg.title}</span>
+              </div>
+              <h3 class="text-lg font-bold text-slate-900 mt-1.5">${param.label} <span class="text-sm font-medium text-slate-500">(${param.unit})</span></h3>
+              <p class="text-xs text-slate-500 mt-0.5">${param.desc}</p>
+            </div>
+            <div class="flex flex-col items-end gap-1.5">
+              ${statusBadge}
+              <span class="text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-lg border border-rose-200">
+                Target เส้นปะ: ${target.toFixed(decimals)} ${param.unit} (${param.ruleText})
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 bg-slate-50/70 border-b border-slate-100 text-center">
+            <div class="p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">ค่าล่าสุด</div>
+              <div class="text-lg font-bold font-mono mt-0.5 ${latestOut ? 'text-rose-600' : 'text-slate-900'}">${hasValues ? latest.toFixed(decimals) : '-'}</div>
+            </div>
+            <div class="p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">ค่าเฉลี่ย</div>
+              <div class="text-lg font-bold font-mono text-sky-700 mt-0.5">${hasValues ? avg.toFixed(decimals) : '-'}</div>
+            </div>
+            <div class="p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">ค่าสูงสุด</div>
+              <div class="text-lg font-bold font-mono text-slate-800 mt-0.5">${hasValues ? max.toFixed(decimals) : '-'}</div>
+            </div>
+            <div class="p-3">
+              <div class="text-[11px] font-semibold text-slate-500 uppercase">ค่าต่ำสุด</div>
+              <div class="text-lg font-bold font-mono text-slate-800 mt-0.5">${hasValues ? min.toFixed(decimals) : '-'}</div>
+            </div>
+          </div>
+
+          <div class="p-5 flex-1">
+            <div class="relative w-full ${isSingle ? 'h-[360px] sm:h-[420px]' : 'h-[290px]'}">
+              <canvas id="chart-${param.key}"></canvas>
+            </div>
+          </div>
+
+          <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>${footerRangeText}</span>
+            <span class="flex items-center gap-3">
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-0.5 inline-block" style="background:${param.color}"></span> ค่าที่วัดได้</span>
+              <span class="inline-flex items-center gap-1"><span class="w-4 border-t-2 border-dashed border-rose-600 inline-block"></span> Target ตลอดทั้งเดือน</span>
+            </span>
+          </div>
+        </div>
+      `;
+    }
+
+    function initChartInstance(param, records, yearVal, monthVal) {
+      const validRecs = getValidRecordsForParam(records, param.key);
+      if (validRecs.length === 0 && monthVal === 'all') return;
+
+      const canvas = document.getElementById(`chart-${param.key}`);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const targetVal = Number(targetSettings[dashboardPhase][param.key]);
+      const decimals = getDecimalsForParam(param.key);
+
+      let labels = [];
+      let dataValues = [];
+      let slotRecords = [];
+
+      // หากเลือกดูแบบรายเดือน ให้สร้างแกน X ครบตั้งแต่วันที่ 1 ถึงวันสุดท้ายของเดือน เพื่อให้เส้นปะ Target ลากยาวตลอดทั้งเดือน
+      if (monthVal && monthVal !== 'all') {
+        const refYear = (yearVal && yearVal !== 'all') ? parseInt(yearVal, 10) : new Date().getFullYear();
+        const mNum = parseInt(monthVal, 10);
+        const daysInMonth = new Date(refYear, mNum, 0).getDate();
+
+        const recsByDay = {};
+        validRecs.forEach(r => {
+          const day = parseInt((r.date || '').slice(8, 10), 10);
+          if (!isNaN(day)) {
+            if (!recsByDay[day]) recsByDay[day] = [];
+            recsByDay[day].push(r);
+          }
+        });
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dd = String(d).padStart(2, '0');
+          const dayRecs = recsByDay[d];
+          if (dayRecs && dayRecs.length > 0) {
+            dayRecs.forEach(r => {
+              labels.push(`${dd}/${monthVal}${dayRecs.length > 1 ? ' ' + r.time : ''}`);
+              dataValues.push(Number(r[param.key]));
+              slotRecords.push(r);
+            });
+          } else {
+            labels.push(`${dd}/${monthVal}`);
+            dataValues.push(null);
+            slotRecords.push({ date: `${refYear}-${monthVal}-${dd}`, time: '' });
+          }
+        }
+      } else {
+        labels = validRecs.map(r => `${formatShortDate(r.date)} ${r.time}`);
+        dataValues = validRecs.map(r => Number(r[param.key]));
+        slotRecords = validRecs;
+      }
+
+      const targetSeries = labels.map(() => targetVal);
+      const pointColors = dataValues.map(v => v === null ? 'transparent' : ((param.rule === 'max' ? v > targetVal : v < targetVal) ? '#e11d48' : param.color));
+      const pointRadii = dataValues.map(v => v === null ? 0 : ((param.rule === 'max' ? v > targetVal : v < targetVal) ? 6 : 4.5));
+
+      const numericVals = dataValues.filter(v => v !== null);
+      const allNums = [...numericVals, targetVal];
+      const rawMin = Math.min(...allNums);
+      const rawMax = Math.max(...allNums);
+      const span = Math.max(rawMax - rawMin, param.key === 'temperature' ? 2 : 0.4);
+
+      const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `${param.label} (${param.unit})`,
+              data: dataValues,
+              borderColor: param.color,
+              backgroundColor: param.bgColor,
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.25,
+              spanGaps: true,
+              pointBackgroundColor: pointColors,
+              pointBorderColor: '#ffffff',
+              pointBorderWidth: 2,
+              pointRadius: pointRadii
+            },
+            {
+              label: `Target (${targetVal.toFixed(decimals)} ${param.unit})`,
+              data: targetSeries,
+              borderColor: '#e11d48',
+              borderWidth: 0, // วาดเส้นปะเต็มความกว้างผ่าน targetLabelPlugin แทน เพื่อให้ลากยาวขอบถึงขอบตลอดทั้งเดือน
+              borderDash: [8, 5],
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { usePointStyle: true, font: { family: 'Sarabun, Inter, sans-serif', size: 12 } } },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.94)',
+              padding: 10,
+              cornerRadius: 8,
+              callbacks: {
+                title: (items) => {
+                  const rec = slotRecords[items[0].dataIndex];
+                  if (!rec) return '';
+                  return rec.time ? `วันที่ ${formatThaiDate(rec.date)} เวลา ${rec.time} น.` : `วันที่ ${formatThaiDate(rec.date)}`;
+                },
+                label: (context) => {
+                  const val = context.parsed.y;
+                  if (context.datasetIndex === 0) {
+                    if (val === null || val === undefined) return ' ยังไม่มีค่าที่บันทึกในวันนี้';
+                    const violated = param.rule === 'max' ? val > targetVal : val < targetVal;
+                    return ` ค่าที่วัดได้: ${val.toFixed(decimals)} ${param.unit}${violated ? ' [เกินเกณฑ์!]' : ' [ปกติ]'}`;
+                  }
+                  return ` Target: ${val.toFixed(decimals)} ${param.unit}`;
+                }
+              }
+            },
+            targetLabelPlugin: { targetValue: targetVal, unit: param.unit, decimals }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(226, 232, 240, 0.6)' }, ticks: { font: { size: 11 }, maxRotation: 45, autoSkip: true } },
+            y: {
+              suggestedMin: Math.max(0, +(rawMin - span * 0.25).toFixed(decimals)),
+              suggestedMax: +(rawMax + span * 0.25).toFixed(decimals),
+              title: { display: true, text: `${param.label} (${param.unit})`, font: { family: 'Sarabun', size: 12, weight: '600' } },
+              grid: { color: 'rgba(226, 232, 240, 0.8)' }
+            }
+          }
+        },
+        plugins: [targetLabelPlugin]
+      });
+
+      activeCharts.push(chart);
+    }
+
+    // ==================== PDF A4 REPORT 1: TABLE OVERVIEW (NEW WINDOW) ====================
+    function exportTableToPDFA4() {
+      const cfg = PHASE_CONFIG[currentPhase];
+      const yearVal = document.getElementById('filter-year').value;
+      const monthVal = document.getElementById('filter-month').value;
+      const records = getFilteredRecords(currentPhase, yearVal, monthVal);
+
+      if (records.length === 0) {
+        showToast('ไม่มีข้อมูลสำหรับสร้างรายงาน PDF', 'error');
+        return;
+      }
+
+      const periodText = getPeriodLabel(yearVal, monthVal);
+      const printDate = new Date().toLocaleString('th-TH');
+
+      const rowsHtml = records.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${formatThaiDate(r.date)}</td>
+          <td>${r.time || '-'}</td>
+          <td class="${isOutOfTarget(currentPhase, 'conductivity', r.conductivity) ? 'out' : ''}">${formatNumOrDash(r.conductivity, 3)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'temperature', r.temperature) ? 'out' : ''}">${formatNumOrDash(r.temperature, 1)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'flowRO1', r.flowRO1) ? 'out' : ''}">${formatNumOrDash(r.flowRO1, 2)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'flowRO2', r.flowRO2) ? 'out' : ''}">${formatNumOrDash(r.flowRO2, 2)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'flowEDI', r.flowEDI) ? 'out' : ''}">${formatNumOrDash(r.flowEDI, 2)}</td>
+          <td class="pw-col ${isOutOfTarget(currentPhase, 'flowPW', r.flowPW) ? 'out' : ''}">${formatNumOrDash(r.flowPW, 2)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'qcPW', r.qcPW) ? 'out' : ''}">${formatNumOrDash(r.qcPW, 3)}</td>
+          <td class="${isOutOfTarget(currentPhase, 'qcWFI', r.qcWFI) ? 'out' : ''}">${formatNumOrDash(r.qcWFI, 3)}</td>
+          <td>${escapeHtml(r.recorder || '-')}</td>
+          <td class="note-col">${escapeHtml(r.note || '-')}</td>
+        </tr>
+      `).join('');
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('กรุณาอนุญาตให้เปิดหน้าต่าง Pop-up เพื่อพิมพ์ PDF', 'error');
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="th">
+        <head>
+          <meta charset="UTF-8" />
+          <title>รายงานสรุประบบน้ำ - ${cfg.title} (${periodText})</title>
+          <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+          <style>
+            @page { size: A4 landscape; margin: 12mm; }
+            body { font-family: 'Sarabun', sans-serif; color: #1e293b; margin: 0; padding: 16px; background: #fff; font-size: 12px; }
+            .no-print { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }
+            .btn-print { background: #0284c7; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-family: inherit; font-weight: 700; cursor: pointer; font-size: 13px; }
+            .btn-close { background: #e2e8f0; color: #334155; border: none; padding: 9px 16px; border-radius: 8px; font-family: inherit; font-weight: 700; cursor: pointer; font-size: 13px; }
+            .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #0284c7; padding-bottom: 10px; margin-bottom: 12px; }
+            .header-left { display: flex; align-items: center; gap: 12px; }
+            .logo { width: 58px; height: 58px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 8px; padding: 3px; }
+            h1 { margin: 0; font-size: 18px; color: #0f172a; }
+            .sub { font-size: 12px; color: #475569; margin-top: 2px; }
+            .meta { text-align: right; font-size: 11px; color: #475569; line-height: 1.5; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+            th, td { border: 1px solid #94a3b8; padding: 5px 6px; text-align: center; }
+            .th-pe { background: #0369a1; color: #fff; font-weight: 700; }
+            .th-qc { background: #047857; color: #fff; font-weight: 700; }
+            .th-sub-pe { background: #e0f2fe; color: #0c4a6e; font-weight: 700; font-size: 11px; }
+            .th-sub-qc { background: #d1fae5; color: #064e3b; font-weight: 700; font-size: 11px; }
+            .th-base { background: #f1f5f9; color: #0f172a; font-weight: 700; }
+            .pw-col { background: #f0f9ff; font-weight: 700; }
+            .note-col { text-align: left; max-width: 150px; word-break: break-word; font-size: 11px; }
+            .out { color: #be123c; background: #ffe4e6; font-weight: 700; }
+            .signatures { display: flex; justify-content: space-around; margin-top: 28px; page-break-inside: avoid; }
+            .sig-box { text-align: center; width: 220px; }
+            .sig-line { border-bottom: 1px dotted #475569; height: 32px; margin-bottom: 6px; }
+            @media print { .no-print { display: none !important; } body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <div class="no-print">
+            <button class="btn-print" onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF (A4)</button>
+            <button class="btn-close" onclick="window.close()">ปิดหน้าต่าง</button>
+          </div>
+
+          <div class="header">
+            <div class="header-left">
+              <img src="${COMPANY_LOGO_URL}" class="logo" alt="Logo" />
+              <div>
+                <h1>รายงานสรุปผลการติดตามระบบน้ำ - ${cfg.title}</h1>
+                <div class="sub">แผนก PE (UT) &bull; ${cfg.qcSummary} &bull; ช่วงข้อมูล: <strong>${periodText}</strong></div>
+              </div>
+            </div>
+            <div class="meta">
+              <div>จำนวนรายการทั้งหมด: <strong>${records.length} รายการ</strong></div>
+              <div>วันที่พิมพ์รายงาน: ${printDate}</div>
+              <div style="color:#be123c;">* ช่องไฮไลต์สีแดง = ค่าเกินเกณฑ์ Target</div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th rowspan="2" class="th-base" style="width:28px;">#</th>
+                <th rowspan="2" class="th-base">วันที่</th>
+                <th rowspan="2" class="th-base">เวลา</th>
+                <th colspan="6" class="th-pe">PE (ตรวจเช็ค)</th>
+                <th colspan="2" class="th-qc">QC (เช็ค)</th>
+                <th rowspan="2" class="th-base">ผู้บันทึก</th>
+                <th rowspan="2" class="th-base">หมายเหตุ</th>
+              </tr>
+              <tr>
+                <th class="th-sub-pe">Conductivity<br>(µS/cm)</th>
+                <th class="th-sub-pe">Temp.<br>(°C)</th>
+                <th class="th-sub-pe">Flow RO1<br>(m³/hr)</th>
+                <th class="th-sub-pe">Flow RO2<br>(m³/hr)</th>
+                <th class="th-sub-pe">Flow EDI<br>(m³/hr)</th>
+                <th class="th-sub-pe">Flow PW<br>(m³/hr)</th>
+                <th class="th-sub-qc">${cfg.qcPwLabel}<br>(µS/cm)</th>
+                <th class="th-sub-qc">${cfg.qcWfiLabel}<br>(µS/cm)</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <div class="signatures">
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <div>ผู้จัดทำรายงาน / พนักงานแผนก PEUT</div>
+              <div style="color:#64748b;font-size:11px;">วันที่ ......../......../........</div>
+            </div>
+            <div class="sig-box">
+              <div class="sig-line"></div>
+              <div>ผู้ตรวจสอบ / หัวหน้าแผนก</div>
+              <div style="color:#64748b;font-size:11px;">วันที่ ......../......../........</div>
+            </div>
+          </div>
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // ==================== PDF A4 REPORT 2: DASHBOARD CHARTS (NEW WINDOW) ====================
+    function exportDashboardToPDFA4() {
+      const cfg = PHASE_CONFIG[dashboardPhase];
+      const yearVal = document.getElementById('dash-year-select').value;
+      const monthVal = document.getElementById('dash-month-select').value;
+      const selectedKey = document.getElementById('dash-param-select').value;
+      const records = getFilteredRecords(dashboardPhase, yearVal, monthVal);
+      const params = getParametersForPhase(dashboardPhase);
+      const paramsToExport = selectedKey === 'ALL' ? params : params.filter(p => p.key === selectedKey);
+
+      if (records.length === 0 || activeCharts.length === 0) {
+        showToast('ไม่มีกราฟสำหรับส่งออกเป็น PDF', 'error');
+        return;
+      }
+
+      const periodText = getPeriodLabel(yearVal, monthVal);
+      const printDate = new Date().toLocaleString('th-TH');
+
+      const cardsHtml = paramsToExport.map(param => {
+        const canvas = document.getElementById(`chart-${param.key}`);
+        const validRecs = getValidRecordsForParam(records, param.key);
+        if (!canvas || (validRecs.length === 0 && monthVal === 'all')) return '';
+
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        const vals = validRecs.map(r => Number(r[param.key]));
+        const hasVals = vals.length > 0;
+        const target = Number(targetSettings[dashboardPhase][param.key]);
+        const dec = getDecimalsForParam(param.key);
+        const avg = hasVals ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(dec) : '-';
+        const max = hasVals ? Math.max(...vals).toFixed(dec) : '-';
+        const min = hasVals ? Math.min(...vals).toFixed(dec) : '-';
+        const latest = hasVals ? vals[vals.length - 1].toFixed(dec) : '-';
+        const outCount = vals.filter(v => param.rule === 'max' ? v > target : v < target).length;
+
+        return `
+          <div class="chart-card">
+            <div class="chart-head">
+              <div>
+                <strong>[${param.group}] ${param.label} (${param.unit})</strong>
+                <div style="font-size:11px;color:#64748b;">${param.desc}</div>
+              </div>
+              <div style="text-align:right;font-size:11px;">
+                <span style="color:#be123c;font-weight:700;">Target: ${target.toFixed(dec)} ${param.unit} (${param.ruleText})</span><br/>
+                <span style="color:${outCount === 0 ? '#047857' : '#be123c'};font-weight:700;">
+                  ${outCount === 0 ? 'ผ่านเกณฑ์ทั้งหมด' : `เกินเกณฑ์ ${outCount}/${vals.length} จุด`}
+                </span>
+              </div>
+            </div>
+            <div class="kpi-row">
+              <div>ล่าสุด: <strong>${latest}</strong></div>
+              <div>เฉลี่ย: <strong>${avg}</strong></div>
+              <div>สูงสุด: <strong>${max}</strong></div>
+              <div>ต่ำสุด: <strong>${min}</strong></div>
+            </div>
+            <img src="${imgData}" class="chart-img" alt="${param.label}" />
+          </div>
+        `;
+      }).join('');
+
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('กรุณาอนุญาตให้เปิดหน้าต่าง Pop-up เพื่อพิมพ์ PDF', 'error');
+        return;
+      }
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="th">
+        <head>
+          <meta charset="UTF-8" />
+          <title>รายงานกราฟ Dashboard - ${cfg.title} (${periodText})</title>
+          <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+          <style>
+            @page { size: A4 portrait; margin: 12mm; }
+            body { font-family: 'Sarabun', sans-serif; color: #1e293b; margin: 0; padding: 16px; background: #fff; font-size: 12px; }
+            .no-print { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }
+            .btn-print { background: #4f46e5; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-family: inherit; font-weight: 700; cursor: pointer; font-size: 13px; }
+            .btn-close { background: #e2e8f0; color: #334155; border: none; padding: 9px 16px; border-radius: 8px; font-family: inherit; font-weight: 700; cursor: pointer; font-size: 13px; }
+            .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 2px solid #4f46e5; padding-bottom: 10px; margin-bottom: 14px; }
+            .header-left { display: flex; align-items: center; gap: 12px; }
+            .logo { width: 54px; height: 54px; object-fit: contain; border: 1px solid #cbd5e1; border-radius: 8px; padding: 3px; }
+            h1 { margin: 0; font-size: 17px; color: #0f172a; }
+            .sub { font-size: 12px; color: #475569; margin-top: 2px; }
+            .chart-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 14px; page-break-inside: avoid; }
+            .chart-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 8px; }
+            .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #f8fafc; border-radius: 6px; padding: 6px; text-align: center; margin-bottom: 8px; font-size: 11px; }
+            .chart-img { width: 100%; height: auto; max-height: 260px; object-fit: contain; display: block; }
+            @media print { .no-print { display: none !important; } body { padding: 0; } }
+          </style>
+        </head>
+        <body>
+          <div class="no-print">
+            <button class="btn-print" onclick="window.print()">🖨️ พิมพ์ / บันทึกกราฟเป็น PDF (A4)</button>
+            <button class="btn-close" onclick="window.close()">ปิดหน้าต่าง</button>
+          </div>
+          <div class="header">
+            <div class="header-left">
+              <img src="${COMPANY_LOGO_URL}" class="logo" alt="Logo" />
+              <div>
+                <h1>รายงานสรุปกราฟแนวโน้มระบบน้ำ (Dashboard) - ${cfg.title}</h1>
+                <div class="sub">แผนก PE (UT) &bull; ช่วงข้อมูล: <strong>${periodText}</strong> &bull; พิมพ์เมื่อ: ${printDate}</div>
+              </div>
+            </div>
+          </div>
+          ${cardsHtml}
+        </body>
+        </html>
+      `);
+      win.document.close();
+    }
+
+    // ==================== EXPORT CSV ====================
+    function exportCSV() {
+      const cfg = PHASE_CONFIG[currentPhase];
+      const yearVal = document.getElementById('filter-year').value;
+      const monthVal = document.getElementById('filter-month').value;
+      const records = getFilteredRecords(currentPhase, yearVal, monthVal);
+
+      if (records.length === 0) {
+        showToast('ไม่มีข้อมูลสำหรับ Export', 'error');
+        return;
+      }
+
+      const headers = [
+        'วันที่', 'เวลาบันทึก',
+        'PE: Conductivity (uS/cm)', 'PE: Temperature (C)', 'PE: Flow RO1 (m3/hr)', 'PE: Flow RO2 (m3/hr)', 'PE: Flow น้ำทิ้ง EDI (m3/hr)', 'PE: Flow น้ำเติม PW (m3/hr)',
+        `QC: ${cfg.qcPwLabel} (uS/cm)`, `QC: ${cfg.qcWfiLabel} (uS/cm)`,
+        'ผู้บันทึก', 'หมายเหตุ', 'ลิงก์รูปหลักฐาน'
+      ];
+
+      const rows = records.map(r => [
+        r.date, r.time, r.conductivity, r.temperature, r.flowRO1, r.flowRO2, r.flowEDI, r.flowPW,
+        r.qcPW, r.qcWFI, r.recorder || '', r.note || '', r.photoUrl || ''
+      ]);
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `PEUT_Water_${currentPhase}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(`Export CSV (${cfg.title}) สำเร็จ`, 'success');
+    }
+
+    // ==================== UTILITIES ====================
+    function formatThaiDate(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parseInt(parts[0], 10) + 543}`;
+    }
+
+    function formatShortDate(isoDate) {
+      if (!isoDate) return '';
+      const parts = isoDate.split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : isoDate;
+    }
+
+    function formatNumOrDash(val, dec) {
+      if (val === '' || val === null || val === undefined || isNaN(val)) return '-';
+      return Number(val).toFixed(dec);
+    }
+
+    function getPeriodLabel(yearVal, monthVal) {
+      const mText = monthVal === 'all' ? 'ทุกเดือน' : `เดือน ${THAI_MONTHS[monthVal] || monthVal}`;
+      const yText = yearVal === 'all' ? 'ทุกปี' : `พ.ศ. ${parseInt(yearVal, 10) + 543}`;
+      return `${mText} ${yText}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      pendingConfirmAction = onConfirm;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      pendingConfirmAction = null;
+    }
+
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (typeof pendingConfirmAction === 'function') pendingConfirmAction();
+      closeConfirmModal();
+    });
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', checkAuthOnLoad);
+  </script>
+</body>
+</html>
